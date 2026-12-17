@@ -67,9 +67,17 @@ jobs:
           # 09~13시 KST(00~04시 UTC)에 깨어난 예약 수집 실행은 오늘 브리핑이 아직 안 나갔으면 브리핑을 대신 보낸다.
           # 이미 보냈으면 브리핑은 건너뛰고 원래 작업(hourly/wired)을 한다(--else-run).
           ELSE=""
+          H=$((10#$(date -u +%H)))
           if [ "${{ github.event_name }}" = "schedule" ] && { [ "$T" = hourly ] || [ "$T" = wired ]; } \
-             && [ "$(date -u +%H)" -le 4 ]; then
+             && [ "$H" -le 4 ]; then
             ELSE="$T"; T=briefing
+          fi
+          # 예약이 몇 시간씩 밀려 새벽에 깨어나면 그날 브리핑을 새벽에 보내 버린다(2026-12-16 04:29 KST 발송).
+          # 예약 브리핑은 23시 UTC(08시 KST, 09:00까지 대기) 또는 00~04시 UTC(09~13시 KST)에만 보내고,
+          # 그 밖의 시각에 깨어나면 수집(hourly)만 한다.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$T" = briefing ] && [ "$H" -gt 4 ] && [ "$H" -ne 23 ]; then
+            echo "예약이 늦게 깨어남(UTC ${H}시) → 브리핑 대신 수집만"
+            T=hourly; ELSE=""
           fi
           echo "else=$ELSE" >> "$GITHUB_OUTPUT"
           echo "task=$T" >> "$GITHUB_OUTPUT"
